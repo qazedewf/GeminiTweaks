@@ -11,6 +11,8 @@ static NSString *const kSafariUserAgent =
 @property (nonatomic, strong) WKWebView *webView;
 @property (nonatomic, strong) UIProgressView *progressView;
 @property (nonatomic, strong) UIRefreshControl *refreshControl;
+@property (nonatomic, strong) UIActivityIndicatorView *loadingSpinner;
+@property (nonatomic, strong) UILabel *loadingLabel;
 @property (nonatomic, strong) UIView *errorOverlay;
 @property (nonatomic, strong) UILabel *errorLabel;
 @end
@@ -38,6 +40,7 @@ static NSString *const kSafariUserAgent =
 
     [self setupWebViewWithBackgroundColor:bgColor];
     [self setupProgressView];
+    [self setupLoadingIndicator];
     [self setupErrorOverlayWithBackgroundColor:bgColor];
     [self setupGestures];
 
@@ -176,6 +179,30 @@ static NSString *const kSafariUserAgent =
     ]];
 }
 
+- (void)setupLoadingIndicator {
+    self.loadingSpinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge];
+    self.loadingSpinner.translatesAutoresizingMaskIntoConstraints = NO;
+    self.loadingSpinner.color = [UIColor colorWithWhite:0.85 alpha:1.0];
+    self.loadingSpinner.hidesWhenStopped = YES;
+    [self.view addSubview:self.loadingSpinner];
+
+    self.loadingLabel = [[UILabel alloc] init];
+    self.loadingLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    self.loadingLabel.text = @"Загрузка Gemini…";
+    self.loadingLabel.textColor = [UIColor colorWithWhite:0.65 alpha:1.0];
+    self.loadingLabel.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightMedium];
+    self.loadingLabel.textAlignment = NSTextAlignmentCenter;
+    self.loadingLabel.hidden = YES;
+    [self.view addSubview:self.loadingLabel];
+
+    [NSLayoutConstraint activateConstraints:@[
+        [self.loadingSpinner.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
+        [self.loadingSpinner.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor constant:-14.0],
+        [self.loadingLabel.topAnchor constraintEqualToAnchor:self.loadingSpinner.bottomAnchor constant:12.0],
+        [self.loadingLabel.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor]
+    ]];
+}
+
 - (void)setupErrorOverlayWithBackgroundColor:(UIColor *)bgColor {
     self.errorOverlay = [[UIView alloc] init];
     self.errorOverlay.translatesAutoresizingMaskIntoConstraints = NO;
@@ -194,14 +221,17 @@ static NSString *const kSafariUserAgent =
     UIButton *retryBtn = [self makeActionButtonWithTitle:@"Повторить"
                                                background:[UIColor systemBlueColor]
                                                    action:@selector(handleRetryTapped)];
+    UIButton *safariBtn = [self makeActionButtonWithTitle:@"Открыть в Safari"
+                                                background:[UIColor colorWithWhite:0.28 alpha:1.0]
+                                                    action:@selector(openCurrentInSafari)];
     UIButton *vpnBtn = [self makeActionButtonWithTitle:@"Настройки VPN"
                                              background:[UIColor colorWithWhite:0.22 alpha:1.0]
                                                  action:@selector(openVPNSettings)];
 
-    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[self.errorLabel, retryBtn, vpnBtn]];
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[self.errorLabel, retryBtn, safariBtn, vpnBtn]];
     stack.translatesAutoresizingMaskIntoConstraints = NO;
     stack.axis = UILayoutConstraintAxisVertical;
-    stack.spacing = 14.0;
+    stack.spacing = 12.0;
     stack.alignment = UIStackViewAlignmentFill;
     [self.errorOverlay addSubview:stack];
 
@@ -214,8 +244,9 @@ static NSString *const kSafariUserAgent =
         [stack.centerYAnchor constraintEqualToAnchor:self.errorOverlay.centerYAnchor],
         [stack.leadingAnchor constraintEqualToAnchor:self.errorOverlay.leadingAnchor constant:36.0],
         [stack.trailingAnchor constraintEqualToAnchor:self.errorOverlay.trailingAnchor constant:-36.0],
-        [retryBtn.heightAnchor constraintEqualToConstant:48.0],
-        [vpnBtn.heightAnchor constraintEqualToConstant:48.0]
+        [retryBtn.heightAnchor constraintEqualToConstant:46.0],
+        [safariBtn.heightAnchor constraintEqualToConstant:46.0],
+        [vpnBtn.heightAnchor constraintEqualToConstant:46.0]
     ]];
 }
 
@@ -245,14 +276,25 @@ static NSString *const kSafariUserAgent =
 
 - (void)loadGemini {
     self.errorOverlay.hidden = YES;
+    self.loadingLabel.hidden = NO;
+    [self.loadingSpinner startAnimating];
     NSURL *url = [NSURL URLWithString:kGeminiURLString];
     if (!url) {
+        [self.loadingSpinner stopAnimating];
+        self.loadingLabel.hidden = YES;
         return;
     }
     NSURLRequest *request = [NSURLRequest requestWithURL:url
-                                             cachePolicy:NSURLRequestUseProtocolCachePolicy
-                                         timeoutInterval:25.0];
+                                             cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
+                                         timeoutInterval:12.0];
     [self.webView loadRequest:request];
+}
+
+- (void)openCurrentInSafari {
+    NSURL *current = self.webView.URL ?: [NSURL URLWithString:kGeminiURLString];
+    if (current) {
+        [[UIApplication sharedApplication] openURL:current options:@{} completionHandler:nil];
+    }
 }
 
 - (void)handleRefresh:(UIRefreshControl *)sender {
@@ -365,21 +407,41 @@ static NSString *const kSafariUserAgent =
 
 #pragma mark - WKNavigationDelegate
 
+- (void)webView:(WKWebView *)webView didCommitNavigation:(WKNavigation *)navigation {
+    (void)webView;
+    (void)navigation;
+    [self.loadingSpinner stopAnimating];
+    self.loadingLabel.hidden = YES;
+}
+
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation {
+    (void)webView;
+    (void)navigation;
     [self.refreshControl endRefreshing];
+    [self.loadingSpinner stopAnimating];
+    self.loadingLabel.hidden = YES;
     self.errorOverlay.hidden = YES;
+}
+
+- (void)webViewWebContentProcessDidTerminate:(WKWebView *)webView {
+    NSLog(@"[GeminiApp] WebContent process terminated; reloading");
+    [webView reload];
 }
 
 - (void)webView:(WKWebView *)webView
     didFailProvisionalNavigation:(WKNavigation *)navigation
                        withError:(NSError *)error {
+    (void)webView;
+    (void)navigation;
     [self.refreshControl endRefreshing];
+    [self.loadingSpinner stopAnimating];
+    self.loadingLabel.hidden = YES;
     if (error.code == NSURLErrorCancelled) {
         return;
     }
     NSLog(@"[GeminiApp] Load failed: %@", error.localizedDescription);
     self.errorLabel.text = [NSString stringWithFormat:
-                            @"Не удалось загрузить Gemini.\nПроверь VPN.\n\n(%@)",
+                            @"Не удалось загрузить Gemini.\nПроверь, работает ли VPN.\n\n(%@)",
                             error.localizedDescription];
     self.errorOverlay.hidden = NO;
 }
@@ -387,7 +449,11 @@ static NSString *const kSafariUserAgent =
 - (void)webView:(WKWebView *)webView
     didFailNavigation:(WKNavigation *)navigation
             withError:(NSError *)error {
+    (void)webView;
+    (void)navigation;
     [self.refreshControl endRefreshing];
+    [self.loadingSpinner stopAnimating];
+    self.loadingLabel.hidden = YES;
     if (error.code == NSURLErrorCancelled) {
         return;
     }
