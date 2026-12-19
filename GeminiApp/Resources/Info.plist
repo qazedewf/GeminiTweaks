@@ -29,9 +29,17 @@
 		</dict>
 	</dict>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.3</string>
+	<string>1.0.4</string>
 	<key>CFBundleVersion</key>
-	<string>1.0.3</string>
+	<string>1.0.4</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Нужно для загрузки фото и скриншотов в Gemini.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Нужно для сохранения изображений из Gemini в галерею.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Нужно для съёмки и отправки фото прямо в Gemini.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Нужно для голосового ввода в Gemini.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>MinimumOSVersion</key>
