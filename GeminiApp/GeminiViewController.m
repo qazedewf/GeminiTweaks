@@ -9,7 +9,6 @@ static NSString *const kSafariUserAgent =
 
 @interface GeminiViewController () <WKNavigationDelegate, WKUIDelegate>
 @property (nonatomic, strong) WKWebView *webView;
-@property (nonatomic, strong) UIProgressView *progressView;
 @property (nonatomic, strong) UIRefreshControl *refreshControl;
 @property (nonatomic, strong) UIActivityIndicatorView *loadingSpinner;
 @property (nonatomic, strong) UILabel *loadingLabel;
@@ -39,7 +38,6 @@ static NSString *const kSafariUserAgent =
     self.view.backgroundColor = bgColor;
 
     [self setupWebViewWithBackgroundColor:bgColor];
-    [self setupProgressView];
     [self setupLoadingIndicator];
     [self setupErrorOverlayWithBackgroundColor:bgColor];
     [self setupGestures];
@@ -48,11 +46,6 @@ static NSString *const kSafariUserAgent =
 }
 
 - (void)dealloc {
-    @try {
-        [self.webView removeObserver:self forKeyPath:@"estimatedProgress"];
-    } @catch (NSException *exception) {
-        // Observer may not have been registered if init exited early.
-    }
 }
 
 - (void)didReceiveMemoryWarning {
@@ -116,11 +109,6 @@ static NSString *const kSafariUserAgent =
         [self.webView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
         [self.webView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor]
     ]];
-
-    [self.webView addObserver:self
-                   forKeyPath:@"estimatedProgress"
-                      options:NSKeyValueObservingOptionNew
-                      context:nil];
 }
 
 - (WKUserContentController *)buildPerformanceUserContentController {
@@ -160,23 +148,6 @@ static NSString *const kSafariUserAgent =
     [controller addUserScript:perfScript];
 
     return controller;
-}
-
-- (void)setupProgressView {
-    self.progressView = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleBar];
-    self.progressView.translatesAutoresizingMaskIntoConstraints = NO;
-    self.progressView.progressTintColor = [UIColor colorWithRed:0.26 green:0.52 blue:0.96 alpha:1.0];
-    self.progressView.trackTintColor = [UIColor clearColor];
-    self.progressView.alpha = 0.0;
-    [self.view addSubview:self.progressView];
-
-    UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
-    [NSLayoutConstraint activateConstraints:@[
-        [self.progressView.topAnchor constraintEqualToAnchor:safe.topAnchor],
-        [self.progressView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
-        [self.progressView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
-        [self.progressView.heightAnchor constraintEqualToConstant:2.0]
-    ]];
 }
 
 - (void)setupLoadingIndicator {
@@ -382,27 +353,6 @@ static NSString *const kSafariUserAgent =
                                             handler:nil]];
 
     [self presentViewController:sheet animated:YES completion:nil];
-}
-
-#pragma mark - KVO Progress
-
-- (void)observeValueForKeyPath:(NSString *)keyPath
-                      ofObject:(id)object
-                        change:(NSDictionary<NSKeyValueChangeKey,id> *)change
-                       context:(void *)context {
-    if ([keyPath isEqualToString:@"estimatedProgress"] && object == self.webView) {
-        float progress = (float)self.webView.estimatedProgress;
-        [self.progressView setProgress:progress animated:YES];
-        BOOL finished = (progress >= 1.0f);
-        [UIView animateWithDuration:0.25 delay:(finished ? 0.2 : 0.0) options:0 animations:^{
-            self.progressView.alpha = finished ? 0.0f : 1.0f;
-        } completion:^(BOOL done) {
-            (void)done;
-            if (finished) {
-                [self.progressView setProgress:0.0f animated:NO];
-            }
-        }];
-    }
 }
 
 #pragma mark - WKNavigationDelegate
