@@ -1,6 +1,6 @@
 Package: com.user.geminiapp
 Name: Gemini App
-Version: 1.0.2
+Version: 1.0.3
 Architecture: iphoneos-arm64
 Description: Ultra-lightweight native WKWebView wrapper for Google Gemini, optimized for smooth performance on iPhone 7/7+ (iOS 15 rootless).
 Maintainer: LocalDev
