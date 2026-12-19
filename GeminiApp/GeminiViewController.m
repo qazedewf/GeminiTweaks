@@ -11,7 +11,6 @@ static NSString *const kSafariUserAgent =
 @property (nonatomic, strong) WKWebView *webView;
 @property (nonatomic, strong) UIRefreshControl *refreshControl;
 @property (nonatomic, strong) UIActivityIndicatorView *loadingSpinner;
-@property (nonatomic, strong) UILabel *loadingLabel;
 @property (nonatomic, strong) UIView *errorOverlay;
 @property (nonatomic, strong) UILabel *errorLabel;
 @end
@@ -164,26 +163,15 @@ static NSString *const kSafariUserAgent =
 }
 
 - (void)setupLoadingIndicator {
-    self.loadingSpinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge];
+    self.loadingSpinner = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
     self.loadingSpinner.translatesAutoresizingMaskIntoConstraints = NO;
-    self.loadingSpinner.color = [UIColor colorWithWhite:0.85 alpha:1.0];
+    self.loadingSpinner.color = [UIColor colorWithWhite:0.75 alpha:1.0];
     self.loadingSpinner.hidesWhenStopped = YES;
     [self.view addSubview:self.loadingSpinner];
 
-    self.loadingLabel = [[UILabel alloc] init];
-    self.loadingLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    self.loadingLabel.text = @"Загрузка Gemini…";
-    self.loadingLabel.textColor = [UIColor colorWithWhite:0.65 alpha:1.0];
-    self.loadingLabel.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightMedium];
-    self.loadingLabel.textAlignment = NSTextAlignmentCenter;
-    self.loadingLabel.hidden = YES;
-    [self.view addSubview:self.loadingLabel];
-
     [NSLayoutConstraint activateConstraints:@[
         [self.loadingSpinner.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor],
-        [self.loadingSpinner.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor constant:-14.0],
-        [self.loadingLabel.topAnchor constraintEqualToAnchor:self.loadingSpinner.bottomAnchor constant:12.0],
-        [self.loadingLabel.centerXAnchor constraintEqualToAnchor:self.view.centerXAnchor]
+        [self.loadingSpinner.centerYAnchor constraintEqualToAnchor:self.view.centerYAnchor]
     ]];
 }
 
@@ -311,12 +299,10 @@ static NSString *const kSavedCookiesKey = @"GeminiAppSavedCookiesV1";
 
 - (void)loadGemini {
     self.errorOverlay.hidden = YES;
-    self.loadingLabel.hidden = NO;
     [self.loadingSpinner startAnimating];
     NSURL *url = [NSURL URLWithString:kGeminiURLString];
     if (!url) {
         [self.loadingSpinner stopAnimating];
-        self.loadingLabel.hidden = YES;
         return;
     }
     [self restoreCookiesWithCompletion:^{
@@ -427,7 +413,6 @@ static NSString *const kSavedCookiesKey = @"GeminiAppSavedCookiesV1";
     (void)webView;
     (void)navigation;
     [self.loadingSpinner stopAnimating];
-    self.loadingLabel.hidden = YES;
 }
 
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation {
@@ -435,7 +420,6 @@ static NSString *const kSavedCookiesKey = @"GeminiAppSavedCookiesV1";
     (void)navigation;
     [self.refreshControl endRefreshing];
     [self.loadingSpinner stopAnimating];
-    self.loadingLabel.hidden = YES;
     self.errorOverlay.hidden = YES;
     [self persistCookies];
 }
@@ -452,7 +436,6 @@ static NSString *const kSavedCookiesKey = @"GeminiAppSavedCookiesV1";
     (void)navigation;
     [self.refreshControl endRefreshing];
     [self.loadingSpinner stopAnimating];
-    self.loadingLabel.hidden = YES;
     if (error.code == NSURLErrorCancelled) {
         return;
     }
@@ -470,7 +453,6 @@ static NSString *const kSavedCookiesKey = @"GeminiAppSavedCookiesV1";
     (void)navigation;
     [self.refreshControl endRefreshing];
     [self.loadingSpinner stopAnimating];
-    self.loadingLabel.hidden = YES;
     if (error.code == NSURLErrorCancelled) {
         return;
     }
