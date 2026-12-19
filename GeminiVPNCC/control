@@ -1,6 +1,6 @@
 Package: com.user.geminivpncc
 Name: Gemini VPN CC
-Version: 1.0.1
+Version: 1.0.2
 Architecture: iphoneos-arm64
 Description: Control Center toggle for quick VPN switching on iOS 15 (rootless). Works with any system VPN profile (IKEv2, IPSec, WireGuard, Happ, V2Box, ProtonVPN, WARP).
 Maintainer: LocalDev
