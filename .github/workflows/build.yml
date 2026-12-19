@@ -1,0 +1,49 @@
+name: Build Rootless Debs
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Theos dependencies
+        run: |
+          brew install ldid make dpkg xz
+
+      - name: Install Theos
+        run: |
+          git clone --recursive https://github.com/theos/theos.git ~/theos
+          mkdir -p ~/theos/sdks
+          curl -sSL https://github.com/theos/sdks/archive/master.tar.gz | tar -xz --strip-components=1 -C ~/theos/sdks
+          echo "THEOS=$HOME/theos" >> $GITHUB_ENV
+
+      - name: Build GeminiVPNCC (rootless)
+        run: |
+          cd GeminiVPNCC
+          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
+
+      - name: Build GeminiApp (rootless)
+        run: |
+          chmod 0755 GeminiApp/layout/DEBIAN/postinst GeminiApp/layout/DEBIAN/postrm
+          cd GeminiApp
+          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless
+
+      - name: Collect .deb packages
+        run: |
+          mkdir -p dist
+          cp GeminiVPNCC/packages/*.deb dist/
+          cp GeminiApp/packages/*.deb dist/
+          ls -la dist/
+
+      - name: Upload .deb Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: GeminiTweaks-Rootless-iOS15
+          path: dist/*.deb

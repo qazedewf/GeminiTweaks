@@ -1,0 +1,9 @@
+#!/bin/sh
+if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
+    if [ -x /var/jb/usr/bin/uicache ]; then
+        /var/jb/usr/bin/uicache -u /var/jb/Applications/GeminiApp.app
+    elif [ -x /usr/bin/uicache ]; then
+        /usr/bin/uicache -u /Applications/GeminiApp.app
+    fi
+fi
+exit 0
