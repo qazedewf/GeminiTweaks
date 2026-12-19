@@ -299,18 +299,21 @@ static NSString *const kSafariUserAgent =
     [sheet addAction:[UIAlertAction actionWithTitle:@"Перезагрузить страницу"
                                               style:UIAlertActionStyleDefault
                                             handler:^(UIAlertAction * _Nonnull action) {
+        (void)action;
         [self.webView reload];
     }]];
 
     [sheet addAction:[UIAlertAction actionWithTitle:@"Настройки VPN"
                                               style:UIAlertActionStyleDefault
                                             handler:^(UIAlertAction * _Nonnull action) {
+        (void)action;
         [self openVPNSettings];
     }]];
 
     [sheet addAction:[UIAlertAction actionWithTitle:@"Открыть в Safari"
                                               style:UIAlertActionStyleDefault
                                             handler:^(UIAlertAction * _Nonnull action) {
+        (void)action;
         NSURL *current = self.webView.URL ?: [NSURL URLWithString:kGeminiURLString];
         if (current) {
             [[UIApplication sharedApplication] openURL:current options:@{} completionHandler:nil];
@@ -320,6 +323,7 @@ static NSString *const kSafariUserAgent =
     [sheet addAction:[UIAlertAction actionWithTitle:@"Очистить кэш (без выхода)"
                                               style:UIAlertActionStyleDestructive
                                             handler:^(UIAlertAction * _Nonnull action) {
+        (void)action;
         NSSet<NSString *> *types = [NSSet setWithArray:@[
             WKWebsiteDataTypeDiskCache,
             WKWebsiteDataTypeMemoryCache
@@ -351,6 +355,7 @@ static NSString *const kSafariUserAgent =
         [UIView animateWithDuration:0.25 delay:(finished ? 0.2 : 0.0) options:0 animations:^{
             self.progressView.alpha = finished ? 0.0f : 1.0f;
         } completion:^(BOOL done) {
+            (void)done;
             if (finished) {
                 [self.progressView setProgress:0.0f animated:NO];
             }
