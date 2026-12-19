@@ -46,6 +46,7 @@ static NSString *const kSafariUserAgent =
 }
 
 - (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
 - (void)didReceiveMemoryWarning {
@@ -85,12 +86,22 @@ static NSString *const kSafariUserAgent =
     self.webView.customUserAgent = kSafariUserAgent;
     self.webView.allowsBackForwardNavigationGestures = YES;
     self.webView.allowsLinkPreview = NO;
-    self.webView.opaque = NO;
+    // opaque = YES avoids full-screen CoreAnimation alpha-blending overhead on A10 GPU.
+    self.webView.opaque = YES;
     self.webView.backgroundColor = bgColor;
     self.webView.scrollView.backgroundColor = bgColor;
     self.webView.scrollView.keyboardDismissMode = UIScrollViewKeyboardDismissModeInteractive;
     self.webView.scrollView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentAutomatic;
     self.webView.scrollView.decelerationRate = UIScrollViewDecelerationRateNormal;
+
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(persistCookies)
+                                                 name:UIApplicationDidEnterBackgroundNotification
+                                               object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(persistCookies)
+                                                 name:UIApplicationWillTerminateNotification
+                                               object:nil];
 
     // Pull-to-refresh for convenience when switching VPN on/off.
     self.refreshControl = [[UIRefreshControl alloc] init];
@@ -128,6 +139,8 @@ static NSString *const kSafariUserAgent =
          "      *, *::before, *::after {"
          "        -webkit-backdrop-filter: none !important;"
          "        backdrop-filter: none !important;"
+         "        box-shadow: none !important;"
+         "        text-shadow: none !important;"
          "      }"
          "      html, body {"
          "        overflow-x: hidden !important;"
@@ -144,7 +157,7 @@ static NSString *const kSafariUserAgent =
 
     WKUserScript *perfScript = [[WKUserScript alloc] initWithSource:perfJS
                                                       injectionTime:WKUserScriptInjectionTimeAtDocumentEnd
-                                                   forMainFrameOnly:NO];
+                                                   forMainFrameOnly:YES];
     [controller addUserScript:perfScript];
 
     return controller;
@@ -245,6 +258,57 @@ static NSString *const kSafariUserAgent =
 
 #pragma mark - Navigation & Actions
 
+static NSString *const kSavedCookiesKey = @"GeminiAppSavedCookiesV1";
+
+- (void)persistCookies {
+    WKHTTPCookieStore *store = self.webView.configuration.websiteDataStore.httpCookieStore;
+    [store getAllCookies:^(NSArray<NSHTTPCookie *> *cookies) {
+        NSMutableArray<NSDictionary *> *serialized = [NSMutableArray array];
+        for (NSHTTPCookie *cookie in cookies) {
+            NSDictionary *props = cookie.properties;
+            if (!props) continue;
+            NSMutableDictionary *clean = [NSMutableDictionary dictionary];
+            for (NSString *key in props) {
+                id val = props[key];
+                if ([val isKindOfClass:[NSString class]] ||
+                    [val isKindOfClass:[NSNumber class]] ||
+                    [val isKindOfClass:[NSDate class]]) {
+                    clean[key] = val;
+                }
+            }
+            if (clean.count > 0) {
+                [serialized addObject:clean];
+            }
+        }
+        if (serialized.count > 0) {
+            [[NSUserDefaults standardUserDefaults] setObject:serialized forKey:kSavedCookiesKey];
+            [[NSUserDefaults standardUserDefaults] synchronize];
+        }
+    }];
+}
+
+- (void)restoreCookiesWithCompletion:(void (^)(void))completion {
+    NSArray<NSDictionary *> *saved = [[NSUserDefaults standardUserDefaults] arrayForKey:kSavedCookiesKey];
+    if (![saved isKindOfClass:[NSArray class]] || saved.count == 0) {
+        if (completion) completion();
+        return;
+    }
+    WKHTTPCookieStore *store = self.webView.configuration.websiteDataStore.httpCookieStore;
+    dispatch_group_t group = dispatch_group_create();
+    for (NSDictionary *props in saved) {
+        if (![props isKindOfClass:[NSDictionary class]]) continue;
+        NSHTTPCookie *cookie = [NSHTTPCookie cookieWithProperties:props];
+        if (!cookie) continue;
+        dispatch_group_enter(group);
+        [store setCookie:cookie completionHandler:^{
+            dispatch_group_leave(group);
+        }];
+    }
+    dispatch_group_notify(group, dispatch_get_main_queue(), ^{
+        if (completion) completion();
+    });
+}
+
 - (void)loadGemini {
     self.errorOverlay.hidden = YES;
     self.loadingLabel.hidden = NO;
@@ -255,10 +319,12 @@ static NSString *const kSafariUserAgent =
         self.loadingLabel.hidden = YES;
         return;
     }
-    NSURLRequest *request = [NSURLRequest requestWithURL:url
-                                             cachePolicy:NSURLRequestReloadIgnoringLocalCacheData
-                                         timeoutInterval:12.0];
-    [self.webView loadRequest:request];
+    [self restoreCookiesWithCompletion:^{
+        NSURLRequest *request = [NSURLRequest requestWithURL:url
+                                                 cachePolicy:NSURLRequestUseProtocolCachePolicy
+                                             timeoutInterval:15.0];
+        [self.webView loadRequest:request];
+    }];
 }
 
 - (void)openCurrentInSafari {
@@ -371,6 +437,7 @@ static NSString *const kSafariUserAgent =
     [self.loadingSpinner stopAnimating];
     self.loadingLabel.hidden = YES;
     self.errorOverlay.hidden = YES;
+    [self persistCookies];
 }
 
 - (void)webViewWebContentProcessDidTerminate:(WKWebView *)webView {
